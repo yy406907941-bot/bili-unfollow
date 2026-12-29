@@ -1071,6 +1071,13 @@ python3 bili_unfollow.py --cookie-file cookies.txt <span class="p">--yes</span><
             </div>
           </details>
           <details class="faq-item">
+            <summary>这套脚本在真实账号上实测过吗？</summary>
+            <div class="faq-body">
+              <p>仓库里的 35 项离线测试覆盖了模拟接口与真实 Chrome E2E（读取、备份、确认、取关、风控停止、续跑、失败重试等）；线上只验证了未登录请求的返回与错误处理（收到 <code>-101</code> 时会优雅退出，不会发出写请求）。</p>
+              <p>开发环境没有可用的真实已登录账号，因此<strong>未对真实账号执行过全量取关</strong>；接口字段与行为依据公开文档和社区经验。请先只读预览、核对备份，并在可承受的小号上确认后再决定是否用于主账号。</p>
+            </div>
+          </details>
+          <details class="faq-item">
             <summary>支持哪些浏览器？脚本安全吗？</summary>
             <div class="faq-body">
               <p>控制台脚本面向 Chrome / Edge（以及其他 Chromium 浏览器）的 DevTools，需要先登录 B 站。源码是单文件、可读、无压缩混淆，仓库同时提供可审计的 <code>bili-unfollow.js</code> 与压缩版。书签脚本受站点策略影响，属于实验性入口；若无法执行，请使用控制台方式。</p>
