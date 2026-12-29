@@ -1,0 +1,27 @@
+# dependencies
+node_modules/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# local task data and credentials — never commit
+.bili-unfollow/
+cookies.txt
+cookies*.txt
+*.cookie
+.env
+.env.*
+
+# test / build artefacts
+test-results/
+playwright-report/
+coverage/
+*.log

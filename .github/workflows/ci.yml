@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: JS + Python offline tests
+    runs-on: ubuntu-latest
+    env:
+      CHROME_PATH: /usr/bin/google-chrome
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dev dependencies
+        run: npm ci
+
+      - name: Check Chrome availability
+        run: google-chrome --version
+
+      - name: Build minified script and bookmarklet
+        run: npm run build
+
+      - name: Run all tests (JS engine + Chrome E2E + Python CLI)
+        run: npm test
+
+      - name: Verify generated files are committed and up to date
+        run: git diff --exit-code -- bili-unfollow.min.js bookmarklet.txt

@@ -1,0 +1,51 @@
+{
+  "name": "bili-unfollow",
+  "version": "1.0.0",
+  "description": "哔哩哔哩关注列表清理工具：浏览器控制台脚本 + Python CLI，带备份、二次确认、限速、风控硬停与断点续跑。",
+  "main": "bili-unfollow.js",
+  "type": "commonjs",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/engine.test.mjs tests/e2e.test.mjs && python3 -m unittest tests.test_bili_unfollow",
+    "test:js": "node --test tests/engine.test.mjs tests/e2e.test.mjs",
+    "test:py": "python3 -m unittest tests.test_bili_unfollow",
+    "screenshots": "node scripts/screenshots.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yy406907941-bot/bili-unfollow.git"
+  },
+  "homepage": "https://yy406907941-bot.github.io/bili-unfollow/",
+  "bugs": {
+    "url": "https://github.com/yy406907941-bot/bili-unfollow/issues"
+  },
+  "keywords": [
+    "bilibili",
+    "unfollow",
+    "userscript",
+    "chrome-console",
+    "python",
+    "privacy",
+    "bookmarklet"
+  ],
+  "author": "qie (yy406907941-bot)",
+  "license": "MIT",
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "bili-unfollow.js",
+    "bili-unfollow.min.js",
+    "bookmarklet.txt",
+    "bili_unfollow.py",
+    "README.md",
+    "LICENSE",
+    "PRIVACY.md",
+    "SECURITY.md"
+  ],
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1"
+  }
+}

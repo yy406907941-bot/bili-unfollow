@@ -1,0 +1,1271 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>bili-unfollow · 一键清理 B 站关注列表（先备份，再动手）</title>
+  <meta name="description" content="bili-unfollow：在浏览器控制台或 Python CLI 中批量取消关注 B 站 UP 主。自动备份、二次确认、保守限速、风控硬停、断点续跑；所有数据只保存在本机，MIT 开源。" />
+  <meta name="theme-color" content="#fffaf7" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="bili-unfollow · 一键清理 B 站关注列表" />
+  <meta property="og:description" content="先备份，再动手。浏览器控制台脚本 + Python CLI；遇到风控自动停下，进度可续跑；不收集任何数据。" />
+  <meta property="og:url" content="https://yy406907941-bot.github.io/bili-unfollow/" />
+  <meta property="og:image" content="https://yy406907941-bot.github.io/bili-unfollow/assets/hero-ready.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23fb7299'/%3E%3Cpath d='M20 23h24M27 23v-5h10v5M23 23l2.5 23h13L41 23' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #fffaf7;
+      --bg-2: #fff4f7;
+      --paper: #ffffff;
+      --ink: #1c1a2a;
+      --ink-2: #3d394f;
+      --muted: #6e687e;
+      --muted-2: #948da2;
+      --line: #f0e3e7;
+      --line-strong: #e6d4da;
+      --pink: #fb7299;
+      --pink-deep: #e75581;
+      --pink-soft: #fff0f5;
+      --blue: #00aeec;
+      --blue-deep: #097fae;
+      --blue-soft: #edfaff;
+      --green: #0e9b73;
+      --green-soft: #effaf6;
+      --warn: #a76513;
+      --warn-soft: #fff8ea;
+      --dark: #201f2d;
+      --dark-2: #2b2940;
+      --code-text: #e4e0ee;
+      --shadow-sm: 0 2px 10px rgba(45, 24, 36, 0.05);
+      --shadow-md: 0 18px 50px rgba(45, 24, 36, 0.1);
+      --shadow-lg: 0 34px 90px rgba(45, 24, 36, 0.18);
+      --radius: 24px;
+      --max-w: 1160px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; overflow-x: clip; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(1100px 600px at 88% -10%, rgba(251, 114, 153, 0.13), transparent 62%),
+        radial-gradient(900px 520px at -8% 14%, rgba(0, 174, 236, 0.1), transparent 58%),
+        var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      overflow-x: clip;
+    }
+    img { max-width: 100%; display: block; }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; color: inherit; }
+    ::selection { background: rgba(251, 114, 153, 0.22); }
+    .container { width: min(var(--max-w), calc(100% - 48px)); margin: 0 auto; }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--pink-deep);
+      margin: 0 0 12px;
+    }
+    .eyebrow::before {
+      content: "";
+      width: 18px;
+      height: 2px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, var(--pink), var(--blue));
+    }
+    h1, h2, h3 { margin: 0; line-height: 1.18; letter-spacing: -0.025em; }
+    h2 { font-size: clamp(30px, 4vw, 44px); font-weight: 800; }
+    h3 { font-size: 19px; font-weight: 750; letter-spacing: -0.01em; }
+    p { margin: 0; }
+    .section { padding: 84px 0; position: relative; scroll-margin-top: 76px; }
+    .section-head { max-width: 680px; margin-bottom: 38px; }
+    .section-head p { color: var(--muted); font-size: 15.5px; margin-top: 14px; line-height: 1.8; }
+    .grad-text {
+      background: linear-gradient(96deg, #f25c89 0%, #fb7299 38%, #00aeec 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    /* Header */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(255, 250, 247, 0.82);
+      backdrop-filter: saturate(150%) blur(18px);
+      -webkit-backdrop-filter: saturate(150%) blur(18px);
+      border-bottom: 1px solid rgba(240, 227, 231, 0.85);
+    }
+    .nav {
+      min-height: 66px;
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+    }
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      display: grid;
+      place-items: center;
+      color: #fff;
+      background: linear-gradient(140deg, #fb7299, #ff9db8);
+      box-shadow: 0 7px 18px rgba(251, 114, 153, 0.32);
+    }
+    .brand-mark svg { width: 18px; height: 18px; }
+    .nav-links { display: flex; align-items: center; gap: 24px; margin-left: 14px; font-size: 13.5px; color: var(--muted); }
+    .nav-links a { transition: color 0.16s ease; }
+    .nav-links a:hover { color: var(--ink); }
+    .nav-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+    .github-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 36px;
+      padding: 0 13px;
+      border-radius: 10px;
+      background: var(--ink);
+      color: #fff;
+      font-size: 12.5px;
+      font-weight: 650;
+      transition: transform 0.15s ease, background 0.15s ease;
+      white-space: nowrap;
+    }
+    .github-link:hover { background: #302d45; transform: translateY(-1px); }
+    .github-link svg { width: 15px; height: 15px; }
+
+    /* Hero */
+    .hero { padding: 64px 0 78px; position: relative; overflow: clip; }
+    .hero::before {
+      content: "";
+      position: absolute;
+      width: 560px;
+      height: 560px;
+      border-radius: 50%;
+      right: -190px;
+      top: -150px;
+      background: radial-gradient(circle, rgba(251, 114, 153, 0.16), transparent 66%);
+      pointer-events: none;
+    }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+      align-items: center;
+      gap: 44px;
+      position: relative;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px 6px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.82);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow-sm);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-2);
+      margin-bottom: 22px;
+    }
+    .hero-badge .dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--green-soft);
+      color: var(--green);
+      display: grid;
+      place-items: center;
+    }
+    .hero-badge .dot svg { width: 12px; height: 12px; }
+    h1 {
+      font-size: clamp(38px, 4vw, 50px);
+      font-weight: 850;
+      letter-spacing: -0.04em;
+      line-height: 1.16;
+    }
+    .hero-lead {
+      margin-top: 20px;
+      font-size: 16px;
+      line-height: 1.85;
+      color: var(--muted);
+      max-width: 520px;
+    }
+    .hero-lead strong { color: var(--ink-2); font-weight: 650; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 11px; margin-top: 28px; align-items: center; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 0 20px;
+      border-radius: 13px;
+      font-size: 14px;
+      font-weight: 700;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .btn svg { width: 17px; height: 17px; flex: 0 0 17px; }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary {
+      color: #fff;
+      background: linear-gradient(135deg, #fb7299 0%, #ee5c87 100%);
+      box-shadow: 0 13px 28px rgba(251, 114, 153, 0.3);
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 17px 34px rgba(251, 114, 153, 0.38); }
+    .btn-primary.is-done { background: linear-gradient(135deg, #18aa80, #0e9b73); box-shadow: 0 13px 28px rgba(14, 155, 115, 0.25); }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.88);
+      border-color: var(--line-strong);
+      color: var(--ink-2);
+    }
+    .btn-secondary:hover { background: #fff; border-color: #dcc6cf; transform: translateY(-2px); }
+    .btn:focus-visible, a:focus-visible, summary:focus-visible {
+      outline: 3px solid rgba(0, 174, 236, 0.42);
+      outline-offset: 2px;
+    }
+    .hero-meta { margin-top: 13px; font-size: 11.5px; color: var(--muted-2); display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .hero-meta .sep { width: 3px; height: 3px; border-radius: 50%; background: #c9c1d0; }
+    .hero-points {
+      list-style: none;
+      padding: 0;
+      margin: 24px 0 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 16px;
+      font-size: 12.5px;
+      color: var(--ink-2);
+    }
+    .hero-points li { display: inline-flex; align-items: center; gap: 6px; }
+    .hero-points svg { width: 14px; height: 14px; color: var(--green); flex: 0 0 14px; }
+    .hero-note {
+      margin-top: 20px;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 12px;
+      color: #8b6270;
+      background: rgba(255, 244, 247, 0.75);
+      border: 1px solid #f7e1e8;
+      border-radius: 12px;
+      padding: 9px 12px;
+      max-width: 520px;
+      line-height: 1.65;
+    }
+    .hero-note svg { width: 15px; height: 15px; flex: 0 0 15px; margin-top: 1px; color: var(--pink-deep); }
+    .nw { white-space: nowrap; }
+    .browser-frame a { display: block; cursor: zoom-in; }
+    .hero-visual { position: relative; }
+    .hero-visual::before {
+      content: "";
+      position: absolute;
+      inset: 8% -6% -8% 10%;
+      border-radius: 36px;
+      background: linear-gradient(135deg, rgba(251, 114, 153, 0.22), rgba(0, 174, 236, 0.18));
+      filter: blur(34px);
+      z-index: 0;
+    }
+    .browser-frame {
+      position: relative;
+      z-index: 1;
+      background: #fff;
+      border-radius: 18px;
+      border: 1px solid rgba(232, 218, 224, 0.9);
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      transform: rotate(0.6deg);
+    }
+    .browser-bar {
+      height: 36px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 13px;
+      background: linear-gradient(#fffdfd, #fbf7f8);
+      border-bottom: 1px solid #f0e7ea;
+    }
+    .browser-dots { display: flex; gap: 5px; }
+    .browser-dots i { width: 8px; height: 8px; border-radius: 50%; background: #eadfe4; display: block; }
+    .browser-dots i:nth-child(1) { background: #ffb3c6; }
+    .browser-dots i:nth-child(2) { background: #ffd79a; }
+    .browser-dots i:nth-child(3) { background: #a7e4d0; }
+    .browser-url {
+      margin: 0 auto;
+      font-size: 10.5px;
+      color: #9b93a4;
+      background: #faf6f8;
+      border: 1px solid #f1e7eb;
+      border-radius: 7px;
+      padding: 2px 12px;
+      min-width: 190px;
+      text-align: center;
+      letter-spacing: 0.01em;
+    }
+    .browser-frame img { width: 100%; height: auto; }
+    .visual-caption {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      justify-content: center;
+      margin-top: 14px;
+      font-size: 11px;
+      color: var(--muted-2);
+    }
+    .visual-caption svg { width: 12px; height: 12px; }
+
+    /* Safety */
+    .safety-section { padding-top: 36px; }
+    .safety-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .safety-card {
+      background: rgba(255, 255, 255, 0.82);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 22px 22px 20px;
+      box-shadow: var(--shadow-sm);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+    .safety-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); border-color: #ead9df; }
+    .safety-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 14px;
+    }
+    .safety-icon svg { width: 19px; height: 19px; }
+    .tone-pink { background: var(--pink-soft); color: var(--pink-deep); }
+    .tone-blue { background: var(--blue-soft); color: var(--blue-deep); }
+    .tone-green { background: var(--green-soft); color: var(--green); }
+    .tone-warn { background: var(--warn-soft); color: var(--warn); }
+    .safety-card h3 { margin-bottom: 7px; }
+    .safety-card p { font-size: 13px; color: var(--muted); line-height: 1.75; }
+    .safety-showcase {
+      margin-top: 28px;
+      display: grid;
+      grid-template-columns: 0.9fr 1.1fr;
+      align-items: center;
+      gap: 34px;
+      background: linear-gradient(135deg, #fff8fa 0%, #fff 48%, #f2fbff 100%);
+      border: 1px solid var(--line);
+      border-radius: 28px;
+      padding: 34px 38px;
+      overflow: hidden;
+      position: relative;
+    }
+    .safety-showcase::after {
+      content: "";
+      position: absolute;
+      right: -80px;
+      bottom: -100px;
+      width: 280px;
+      height: 280px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(0, 174, 236, 0.12), transparent 68%);
+      pointer-events: none;
+    }
+    .showcase-copy .mini-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--blue-deep);
+      background: rgba(0, 174, 236, 0.09);
+      border-radius: 999px;
+      padding: 4px 10px;
+      margin-bottom: 12px;
+    }
+    .showcase-copy h3 { font-size: clamp(22px, 2.5vw, 30px); font-weight: 800; letter-spacing: -0.02em; line-height: 1.3; margin-bottom: 12px; }
+    .showcase-copy p { font-size: 13.5px; color: var(--muted); line-height: 1.8; }
+    .showcase-list { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 9px; font-size: 12.5px; color: var(--ink-2); }
+    .showcase-list li { display: flex; gap: 8px; align-items: flex-start; }
+    .showcase-list svg { width: 15px; height: 15px; color: var(--green); flex: 0 0 15px; margin-top: 2px; }
+    .showcase-shots { display: flex; align-items: flex-end; justify-content: center; gap: 14px; position: relative; z-index: 1; }
+    .shot {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 6px;
+      box-shadow: 0 18px 44px rgba(40, 23, 34, 0.13);
+      width: 49%;
+    }
+    .shot img { border-radius: 11px; width: 100%; height: auto; }
+    .shot.confirm { transform: rotate(-1.4deg) translateY(-6px); }
+    .shot.risk { transform: rotate(1.2deg) translateY(8px); }
+    .shot figcaption { text-align: center; font-size: 10px; color: var(--muted-2); padding: 6px 2px 2px; }
+
+    /* Methods */
+    .methods-section { background: linear-gradient(180deg, transparent, rgba(255, 244, 247, 0.55) 20%, transparent); }
+    .methods-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: stretch; }
+    .method-card {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 26px;
+      padding: 28px 28px 26px;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+    .method-card.recommended {
+      border-color: rgba(251, 114, 153, 0.32);
+      box-shadow: 0 22px 60px rgba(251, 114, 153, 0.13);
+    }
+    .method-card.recommended::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 5px;
+      background: linear-gradient(90deg, #fb7299, #ff9db8 55%, #5fd0f3);
+    }
+    .method-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .method-tag {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--pink-deep);
+      background: var(--pink-soft);
+      border-radius: 999px;
+      padding: 4px 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .method-tag.blue { color: var(--blue-deep); background: var(--blue-soft); }
+    .method-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      background: #faf6f8;
+      color: var(--pink-deep);
+      border: 1px solid var(--line);
+    }
+    .method-icon.blue { color: var(--blue-deep); }
+    .method-icon svg { width: 20px; height: 20px; }
+    .method-card h3 { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 8px; }
+    .method-intro { font-size: 13px; color: var(--muted); line-height: 1.75; margin-bottom: 18px; }
+    .steps { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 11px; }
+    .steps li { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--ink-2); line-height: 1.65; }
+    .steps .num {
+      width: 22px;
+      height: 22px;
+      flex: 0 0 22px;
+      border-radius: 8px;
+      background: var(--pink-soft);
+      color: var(--pink-deep);
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 750;
+      margin-top: 1px;
+    }
+    .steps li strong { font-weight: 700; color: var(--ink); }
+    .kbd {
+      display: inline-block;
+      padding: 0 5px;
+      border-radius: 5px;
+      border: 1px solid #e4d6dc;
+      border-bottom-width: 2px;
+      background: #fff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11px;
+      color: #514c5e;
+      line-height: 1.55;
+    }
+    .method-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: auto; }
+    .method-actions .btn { min-height: 43px; font-size: 13px; padding: 0 16px; }
+    .method-note { margin-top: 11px; font-size: 11.5px; color: var(--muted-2); line-height: 1.65; }
+    .method-note code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; background: #faf5f8; border: 1px solid #f0e4e9; border-radius: 5px; padding: 1px 4px; color: #5c5568; }
+    .code-block {
+      position: relative;
+      background: var(--dark);
+      color: var(--code-text);
+      border-radius: 14px;
+      padding: 14px 44px 14px 15px;
+      margin: 0 0 15px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 11.6px;
+      line-height: 1.8;
+      tab-size: 2;
+    }
+    .code-block code { font-family: inherit; }
+    .code-block .c { color: #87819c; }
+    .code-block .p { color: #ff9fb9; }
+    .code-block .b { color: #8cdcf7; }
+    .code-copy {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 27px;
+      height: 27px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: #b8b3c8;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .code-copy:hover { background: rgba(255, 255, 255, 0.13); color: #fff; }
+    .code-copy svg { width: 14px; height: 14px; }
+    .bookmarklet-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+      margin-top: 14px;
+      padding: 9px 11px;
+      background: #fbf8fa;
+      border: 1px dashed #eadbe2;
+      border-radius: 11px;
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+    .bookmarklet-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: #fff;
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      padding: 3px 9px;
+      color: var(--pink-deep);
+      font-weight: 700;
+      cursor: grab;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+    .bookmarklet-link:hover { background: var(--pink-soft); }
+    .bookmarklet-row .hint { color: var(--muted-2); }
+    .details-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 24px;
+    }
+    .detail-card {
+      background: rgba(255, 255, 255, 0.8);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 18px 19px;
+    }
+    .detail-card h4 { margin: 0 0 6px; font-size: 13px; font-weight: 750; display: flex; align-items: center; gap: 7px; }
+    .detail-card h4 svg { width: 15px; height: 15px; color: var(--pink-deep); }
+    .detail-card p { font-size: 12px; color: var(--muted); line-height: 1.75; }
+    .detail-card code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.8px; background: #faf6f8; border: 1px solid #f0e5e9; border-radius: 5px; padding: 1px 4px; color: #5c5568; }
+
+    /* FAQ */
+    .faq-wrap { display: grid; grid-template-columns: 0.72fr 1.28fr; gap: 48px; align-items: start; }
+    .faq-aside { position: sticky; top: 96px; }
+    .faq-aside p { color: var(--muted); font-size: 14px; margin-top: 14px; line-height: 1.8; }
+    .faq-aside .mini-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 18px; font-size: 12.5px; font-weight: 650; color: var(--pink-deep); }
+    .faq-aside .mini-link svg { width: 13px; height: 13px; }
+    .faq-list { display: grid; gap: 10px; }
+    details.faq-item {
+      background: rgba(255, 255, 255, 0.86);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 0 18px;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    details.faq-item[open] { background: #fff; border-color: #ead7de; }
+    details.faq-item summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 16px 0;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      line-height: 1.55;
+    }
+    details.faq-item summary::-webkit-details-marker { display: none; }
+    details.faq-item summary::after {
+      content: "+";
+      flex: 0 0 22px;
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      background: var(--pink-soft);
+      color: var(--pink-deep);
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      font-weight: 500;
+      line-height: 1;
+      transition: transform 0.18s ease, background 0.18s ease;
+    }
+    details.faq-item[open] summary::after { content: "−"; transform: rotate(180deg); background: var(--blue-soft); color: var(--blue-deep); }
+    .faq-body { padding: 0 0 17px; font-size: 13px; color: var(--muted); line-height: 1.85; }
+    .faq-body p + p { margin-top: 8px; }
+    .faq-body strong { color: var(--ink-2); font-weight: 650; }
+    .faq-body code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.3px; background: #faf6f8; border: 1px solid #f0e5e9; border-radius: 5px; padding: 1px 4px; color: #5c5568; }
+
+    /* CTA */
+    .cta-wrap {
+      position: relative;
+      overflow: hidden;
+      border-radius: 30px;
+      padding: 42px 44px;
+      background:
+        radial-gradient(500px 240px at 92% 0%, rgba(0, 174, 236, 0.35), transparent 65%),
+        radial-gradient(420px 240px at 5% 100%, rgba(251, 114, 153, 0.38), transparent 65%),
+        linear-gradient(125deg, #201f2d, #29263d 62%, #263345);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 30px;
+      box-shadow: 0 26px 70px rgba(32, 31, 45, 0.28);
+    }
+    .cta-wrap h2 { font-size: clamp(24px, 3.2vw, 34px); font-weight: 800; max-width: 580px; line-height: 1.28; }
+    .cta-wrap p { margin-top: 10px; font-size: 13px; color: #c9c3db; line-height: 1.8; max-width: 550px; }
+    .cta-actions { display: flex; flex-direction: column; gap: 9px; flex: 0 0 auto; min-width: 190px; }
+    .cta-actions .btn { width: 100%; }
+    .cta-actions .btn-secondary { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.18); color: #fff; }
+    .cta-actions .btn-secondary:hover { background: rgba(255, 255, 255, 0.14); }
+    .cta-note { font-size: 10.5px; color: #a7a1bb; text-align: center; }
+
+    /* Footer */
+    .site-footer { padding: 34px 0 42px; }
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: var(--muted-2);
+      line-height: 1.75;
+    }
+    .footer-inner a { color: #6f687f; text-decoration: underline; text-decoration-color: #d9cfd6; text-underline-offset: 3px; }
+    .footer-inner a:hover { color: var(--pink-deep); }
+    .footer-brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: var(--ink-2); }
+    .footer-brand .brand-mark { width: 24px; height: 24px; border-radius: 8px; box-shadow: none; }
+    .footer-brand .brand-mark svg { width: 13px; height: 13px; }
+    .footer-links { display: flex; gap: 16px; flex-wrap: wrap; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 26px;
+      transform: translate(-50%, 16px);
+      z-index: 200;
+      background: var(--dark);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 10px 16px;
+      border-radius: 12px;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.24);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      max-width: calc(100vw - 32px);
+      text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    @media (max-width: 1020px) {
+      .hero-grid { gap: 32px; }
+      .nav-links { gap: 16px; }
+      .safety-showcase { padding: 28px; gap: 24px; }
+    }
+    @media (max-width: 900px) {
+      .hero-grid { grid-template-columns: 1fr; gap: 42px; }
+      .hero-copy { max-width: 680px; }
+      .hero-lead { max-width: 620px; }
+      .hero-visual { max-width: 720px; margin: 0 auto; width: 100%; }
+      .safety-grid { grid-template-columns: 1fr 1fr; }
+      .methods-grid { grid-template-columns: 1fr; }
+      .faq-wrap { grid-template-columns: 1fr; gap: 26px; }
+      .faq-aside { position: static; }
+      .details-row { grid-template-columns: 1fr 1fr; }
+      .cta-wrap { flex-direction: column; align-items: flex-start; padding: 32px; }
+      .cta-actions { flex-direction: row; flex-wrap: wrap; width: 100%; min-width: 0; }
+      .cta-actions .btn { width: auto; flex: 1 1 180px; }
+    }
+    @media (max-width: 720px) {
+      .container { width: min(var(--max-w), calc(100% - 32px)); }
+      .nav-links { display: none; }
+      .nav { min-height: 60px; gap: 12px; }
+      .brand { font-size: 16px; }
+      .brand-mark { width: 30px; height: 30px; border-radius: 10px; }
+      .section { padding: 60px 0; }
+      .hero { padding: 38px 0 52px; }
+      .safety-grid { grid-template-columns: 1fr; }
+      .safety-showcase { grid-template-columns: 1fr; padding: 24px 20px; gap: 24px; }
+      .showcase-shots { max-width: 440px; margin: 0 auto; width: 100%; }
+      .method-card { padding: 23px 20px 21px; border-radius: 22px; }
+      .details-row { grid-template-columns: 1fr; }
+      .cta-wrap { padding: 26px 22px; border-radius: 24px; }
+      .footer-inner { flex-direction: column; align-items: flex-start; }
+      .browser-url { min-width: 0; flex: 1; margin: 0 8px; }
+    }
+    @media (max-width: 460px) {
+      h1 { font-size: 36px; }
+      .hero-actions { align-items: stretch; }
+      .hero-actions .btn { flex: 1 1 100%; }
+      .hero-badge { font-size: 11px; }
+      .method-actions .btn { flex: 1 1 100%; }
+      .shot { width: 48%; padding: 4px; border-radius: 13px; }
+      .showcase-copy h3 { font-size: 23px; }
+      .cta-wrap h2 { font-size: 24px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav">
+      <a class="brand" href="#top" aria-label="bili-unfollow 首页">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6.5 7l.8 11.2A1.8 1.8 0 0 0 9.1 20h5.8a1.8 1.8 0 0 0 1.8-1.8L17.5 7"/><path d="M10 11v5M14 11v5"/></svg>
+        </span>
+        <span>bili-unfollow</span>
+      </a>
+      <nav class="nav-links" aria-label="页面导航">
+        <a href="#safety">安全设计</a>
+        <a href="#how">使用方法</a>
+        <a href="#python">Python CLI</a>
+        <a href="#faq">常见问题</a>
+      </nav>
+      <div class="nav-right">
+        <a class="github-link" href="https://github.com/yy406907941-bot/bili-unfollow" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .7a11.3 11.3 0 0 0-3.6 22c.6.1.8-.2.8-.5v-2c-3.1.7-3.8-1.3-3.8-1.3-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.5-.3-5.1-1.3-5.1-5.6 0-1.2.4-2.2 1.2-3-.1-.3-.5-1.5.1-3 0 0 1-.3 3.2 1.1a11 11 0 0 1 5.8 0c2.2-1.4 3.2-1.1 3.2-1.1.6 1.5.2 2.7.1 3 .7.8 1.2 1.8 1.2 3 0 4.3-2.6 5.3-5.1 5.6.4.4.8 1.1.8 2.1v3.2c0 .3.2.6.8.5A11.3 11.3 0 0 0 12 .7z"/></svg>
+          GitHub
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="hero-badge">
+            <span class="dot" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg></span>
+            本地运行 · 不收集数据 · MIT 开源
+          </div>
+          <h1>一键清理 B 站关注列表，<br /><span class="grad-text">先备份，再动手。</span></h1>
+          <p class="hero-lead">
+            在浏览器控制台粘贴一段脚本，或运行一条 Python 命令，逐个取消关注你关注的 UP 主。
+            <strong>自动备份名单、二次确认、保守限速；遇到风控立即停下并保留进度</strong>，不硬刚、不并发、不上传任何数据。
+          </p>
+          <div class="hero-actions">
+            <button class="btn btn-primary" type="button" data-copy="console" id="copy-console">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/></svg>
+              <span id="copy-console-label">复制控制台脚本</span>
+            </button>
+            <a class="btn btn-secondary" href="#python">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3M13.5 6l-3 12"/></svg>
+              查看 Python CLI
+            </a>
+          </div>
+          <div class="hero-meta">
+            <span id="script-meta">完整可读源码 · 约 79 KB · 无压缩混淆</span>
+            <span class="sep"></span>
+            <span>需已登录 B 站</span>
+            <span class="sep"></span>
+            <span>Chrome / Edge</span>
+          </div>
+          <ul class="hero-points">
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg>先备份再取关</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg>二次确认</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg>风控硬停不重试</li>
+            <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg>断点续跑</li>
+          </ul>
+          <div class="hero-note">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.8L21 19H3L12 3.8z"/><path d="M12 9v4.5"/><path d="M12 16.6h.01"/></svg>
+            <span>取关不可撤销；B 站批量写操作可能触发风控（-352 / HTTP 429），因此不承诺<span class="nw">“一遍过”</span>。工具会保存进度，等待后再继续。</span>
+          </div>
+        </div>
+        <div class="hero-visual">
+          <div class="browser-frame">
+            <div class="browser-bar" aria-hidden="true">
+              <span class="browser-dots"><i></i><i></i><i></i></span>
+              <span class="browser-url">space.bilibili.com · 本地模拟演示</span>
+              <span style="width: 34px"></span>
+            </div>
+            <a href="assets/hero-ready.jpg" target="_blank" rel="noopener noreferrer" aria-label="查看界面大图">
+              <img src="assets/hero-ready.jpg" width="1280" height="900" alt="bili-unfollow 控制台面板演示：读取 6 个关注，已备份，等待确认" />
+            </a>
+          </div>
+          <div class="visual-caption">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.2-7 10-4-1.8-7-5.4-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+            界面预览 · 使用本地模拟账号与模拟 API 生成，非真实 B 站页面
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section safety-section" id="safety">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow">Safety by default</div>
+          <h2>不是无脑狂点，<br />把不可逆的事做得稳一点。</h2>
+          <p>清理关注本身很简单，难的是在“全部取关”的同时不把账号送进风控、不丢名单、不在中途前功尽弃。下面这些默认行为，都是为这一刻准备的。</p>
+        </div>
+
+        <div class="safety-grid">
+          <article class="safety-card">
+            <div class="safety-icon tone-pink">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M4 19h16"/></svg>
+            </div>
+            <h3>备份先行</h3>
+            <p>完整读取关注列表后才允许开始；JSON 与 CSV 备份保存昵称、UID、关注时间等，且不包含 Cookie / CSRF。确认取关时还会自动下载一份 JSON。</p>
+          </article>
+          <article class="safety-card">
+            <div class="safety-icon tone-warn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.8L21 19H3L12 3.8z"/><path d="M12 9v4.5"/><path d="M12 16.6h.01"/></svg>
+            </div>
+            <h3>二次确认</h3>
+            <p>“开始取关全部”不会立即执行。确认面板会再次显示数量、不可撤销提醒、当前节奏与风控策略；点“先不取关”不会有任何写请求。</p>
+          </article>
+          <article class="safety-card">
+            <div class="safety-icon tone-blue">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 1.8"/></svg>
+            </div>
+            <h3>克制节奏</h3>
+            <p>默认每 3–3.8 秒取关 1 个，每 50 个额外休息 45 秒；请求严格串行、不并发、不自动重试。节奏可调，但不建议为了“快”去压缩它。</p>
+          </article>
+          <article class="safety-card">
+            <div class="safety-icon tone-pink">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.2-7 10-4-1.8-7-5.4-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+            </div>
+            <h3>风控硬停</h3>
+            <p>一旦收到 <code>-352</code>、<code>-412</code>、HTTP 429/412/403 等风控信号，立即停止且不重试，当前用户保留在队列；连续失败或登录 / CSRF 失效也会停下。</p>
+          </article>
+          <article class="safety-card">
+            <div class="safety-icon tone-green">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2.3 5.7"/><path d="M4 4v7h7"/></svg>
+            </div>
+            <h3>断点续跑</h3>
+            <p>每处理一个就落盘进度。刷新页面或重新运行命令会自动发现未完成任务：已成功的不会重做，风控中断的当前项和剩余队列都会保留。</p>
+          </article>
+          <article class="safety-card">
+            <div class="safety-icon tone-green">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2.2"/><path d="M8 10V7.8a4 4 0 0 1 8 0V10"/><path d="M12 14v2.5"/></svg>
+            </div>
+            <h3>本地隐私</h3>
+            <p>没有服务器、没有遥测、没有第三方请求。控制台脚本只访问 B 站官方接口与本机浏览器存储；Python CLI 只把 Cookie 发给 <code>api.bilibili.com</code>，备份和状态都在本机。</p>
+          </article>
+        </div>
+
+        <div class="safety-showcase">
+          <div class="showcase-copy">
+            <span class="mini-tag">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:12px;height:12px"><path d="M12 3l7 3v5c0 4.6-3 8.2-7 10-4-1.8-7-5.4-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+              界面里的安全细节
+            </span>
+            <h3>该停就停，<br />该续就续。</h3>
+            <p>确认页把所有后果说清楚；遇到风控时，面板不会假装成功、也不会在后台偷偷重试。它会保留当前队列，并告诉你还剩多少个，等你决定何时继续。</p>
+            <ul class="showcase-list">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg>确认弹层明确显示数量、节奏与“不可撤销”</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg>风控停止后保留队列，可导出备份与失败清单</li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 6.8"/></svg>刷新后自动发现未完成任务，不会自动开跑</li>
+            </ul>
+          </div>
+          <div class="showcase-shots">
+            <figure class="shot confirm">
+              <img src="assets/panel-confirm.png" width="396" height="568" loading="lazy" alt="二次确认弹层：确认取关全部 6 个 UP 主" />
+              <figcaption>二次确认</figcaption>
+            </figure>
+            <figure class="shot risk">
+              <img src="assets/panel-risk.png" width="396" height="535" loading="lazy" alt="风控停止状态：code -352，剩余 5 个保留" />
+              <figcaption>风控硬停 · 保留 5 个</figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section methods-section" id="how">
+      <div class="container">
+        <div class="section-head">
+          <div class="eyebrow">Two ways</div>
+          <h2>两种方式，选一个顺手的。</h2>
+          <p>不想装环境？用控制台脚本，粘贴即用。想把清理写进流程或定时任务？用 Python CLI，一条命令，默认只读预览。</p>
+        </div>
+
+        <div class="methods-grid">
+          <article class="method-card recommended">
+            <div class="method-top">
+              <span class="method-tag">
+                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="width:11px;height:11px"><path d="M12 2l2.7 6.7L21 10l-5 4.3L17.2 21 12 17.5 6.8 21 8 14.3 3 10l6.3-1.3L12 2z"/></svg>
+                推荐 · 零安装
+              </span>
+              <span class="method-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2.5"/><path d="M8 9l2.5 2.5L8 14M13 14h4"/></svg>
+              </span>
+            </div>
+            <h3>Chrome 控制台脚本</h3>
+            <p class="method-intro">最接近“一键”的方式：不用安装 Node，不用下载文件。复制脚本 → 粘贴到 B 站页面的 Console → 点击开始并确认。</p>
+            <ol class="steps">
+              <li><span class="num">1</span><span>用 Chrome 或 Edge 登录 <strong>www.bilibili.com</strong>，打开任意 B 站页面（例如你的空间页）。</span></li>
+              <li><span class="num">2</span><span>按 <span class="kbd">F12</span> → 切到 <strong>Console</strong>。首次粘贴若被 DevTools 拦截，按提示输入 <code>allow pasting</code> 后回车。</span></li>
+              <li><span class="num">3</span><span>点击下方复制按钮，把约 79 KB 的完整源码粘贴进 Console 并回车，右下角会出现操作面板。</span></li>
+              <li><span class="num">4</span><span>核对账号与关注数量，点击“开始取关全部”→ 再点“确认取关”。<strong>保持页面打开</strong>，直到完成或触发风控自动停止。</span></li>
+            </ol>
+            <div class="method-actions">
+              <button class="btn btn-primary" type="button" data-copy="console">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/></svg>
+                <span data-copy-label>复制控制台脚本</span>
+              </button>
+              <a class="btn btn-secondary" href="bili-unfollow.js" download>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/></svg>
+                下载可读源码
+              </a>
+            </div>
+            <p class="method-note">控制台脚本不加载任何外部资源；只请求 <code>api.bilibili.com</code> 官方接口。取关列表会保存在当前站点的 localStorage，刷新后可继续。</p>
+            <div class="bookmarklet-row" id="bookmarklet-row">
+              <span>实验性书签：</span>
+              <a class="bookmarklet-link" id="bookmarklet-link" href="bookmarklet.txt" download="bookmarklet.txt" draggable="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:12px;height:12px"><path d="M7 4h10v16l-5-3.2L7 20V4z"/></svg>
+                拖我到书签栏
+              </a>
+              <span class="hint">然后打开 B 站页面点击该书签；若被站点策略拦截，请改用控制台脚本。</span>
+            </div>
+          </article>
+
+          <article class="method-card" id="python">
+            <div class="method-top">
+              <span class="method-tag blue">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:11px;height:11px"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3M13.5 6l-3 12"/></svg>
+                可脚本化 · 标准库
+              </span>
+              <span class="method-icon blue" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 9l-4 3 4 3M16 9l4 3-4 3M13.5 6l-3 12"/></svg>
+              </span>
+            </div>
+            <h3>Python CLI</h3>
+            <p class="method-intro">Python 3.9+，零第三方依赖。默认只读预览并导出备份；只有显式加 <code>--yes</code> 才会执行取关。适合习惯终端、或想分次小批量处理的人。</p>
+            <pre class="code-block"><button class="code-copy" type="button" data-copy-code aria-label="复制 Python 命令"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/></svg></button><code><span class="c"># 1. 只读预览：读取列表、导出备份、查看待取关名单</span>
+python3 bili_unfollow.py --cookie-file cookies.txt
+
+<span class="c"># 2. 确认后执行（默认每 3–3.8 秒 1 个）</span>
+python3 bili_unfollow.py --cookie-file cookies.txt <span class="p">--yes</span>
+
+<span class="c"># 3. 中断/风控后，重新运行同一命令即可续跑</span>
+python3 bili_unfollow.py --cookie-file cookies.txt <span class="p">--yes</span></code></pre>
+            <div class="method-actions">
+              <a class="btn btn-primary" href="bili_unfollow.py" download>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/></svg>
+                下载 bili_unfollow.py
+              </a>
+              <a class="btn btn-secondary" href="https://github.com/yy406907941-bot/bili-unfollow#python-cli" target="_blank" rel="noopener noreferrer">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                完整参数与 Cookie 获取
+              </a>
+            </div>
+            <p class="method-note">Cookie 获取：在已登录的 B 站页面按 <code>F12</code> → <code>Network</code> → 刷新 → 点开任意 <code>api.bilibili.com</code> 请求 → 复制整段 <code>Cookie</code> 请求头，保存为 <code>cookies.txt</code>。也可以在终端直接运行脚本，按提示粘贴（不回显）。</p>
+            <div class="bookmarklet-row" style="margin-top: 14px;">
+              <span>备份与进度：</span>
+              <span>Python CLI 会把状态、JSON / CSV 备份和失败清单写入 <code>--state-dir</code>（默认 <code>./.bili-unfollow</code>），不会保存 Cookie。</span>
+            </div>
+          </article>
+        </div>
+
+        <div class="details-row">
+          <div class="detail-card">
+            <h4>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4L19 6"/></svg>
+              不会漏掉“关注列表不完整”
+            </h4>
+            <p>读取时会对照接口返回的 <code>total</code> 校验实际数量；只要少一个就中止，不开始取关。避免“以为清空了，其实只清了一半”。</p>
+          </div>
+          <div class="detail-card">
+            <h4>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2.3 5.7"/><path d="M4 4v7h7"/></svg>
+              已在别处取关？按幂等处理
+            </h4>
+            <p>若取关接口返回 <code>-400</code> 等模糊错误，会先用只读关系接口确认。已经不在关注列表的记为成功，不重复折腾，也不慌报失败。</p>
+          </div>
+          <div class="detail-card">
+            <h4>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M4 19h16"/></svg>
+              失败可查、可重试
+            </h4>
+            <p>单个失败会记录原因和 UID 到失败清单；连续失败达到阈值自动暂停。排除原因后可“重试失败项”或用 <code>--retry-failed</code> 重新入队。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="faq">
+      <div class="container faq-wrap">
+        <aside class="faq-aside">
+          <div class="eyebrow">FAQ</div>
+          <h2>动手前，<br />你可能想知道。</h2>
+          <p>这个工具不绕过任何限制，也不承诺“秒清空”。它只是把官方接口用更稳、更可恢复的方式串起来。</p>
+          <a class="mini-link" href="https://github.com/yy406907941-bot/bili-unfollow" target="_blank" rel="noopener noreferrer">
+            还有问题？去 GitHub 提 Issue
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+        </aside>
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>会被封号吗？为什么不能保证“一遍过”？</summary>
+            <div class="faq-body">
+              <p>这是对你自己的账号执行正常的“取消关注”操作，但 B 站对短时间内的批量写操作有限制。很多用户会遇到 <code>-352</code>（风控校验失败）或 HTTP 429；触发后继续硬点，只会更像异常流量。</p>
+              <p>所以工具默认采用保守节奏，并在第一次风控信号出现时<strong>立即停止、不自动重试</strong>，把剩余队列保存下来。冷却时间因账号和平台策略而异，等待一段时间后再点“继续取关”即可。任何声称“绝对不风控、百分百一遍过”的脚本，都不如实告诉你风险。</p>
+            </div>
+          </details>
+          <details class="faq-item">
+            <summary>为什么不批量请求？一个个取关太慢了。</summary>
+            <div class="faq-body">
+              <p>B 站确实有批量关系接口 <code>/x/relation/batch/modify</code>，但根据公开接口文档，它只支持批量关注和拉黑（<code>act=1/5</code>），<strong>不支持取关</strong>。取关只能逐个调用 <code>/x/relation/modify</code>（<code>act=2</code>）。</p>
+              <p>因此“慢”是接口本身的限制，也是降低风控概率的方式。默认 3–3.8 秒一个，1000 个大约需要 1 小时左右（含每 50 个休息 45 秒）。</p>
+            </div>
+          </details>
+          <details class="faq-item">
+            <summary>Cookie / 登录凭据会被上传或保存吗？</summary>
+            <div class="faq-body">
+              <p><strong>不会上传到任何第三方。</strong>控制台脚本运行在 B 站页面内，只读取可被 JS 访问的 <code>bili_jct</code> CSRF 值用于取关校验；<code>SESSDATA</code> 由浏览器自动随请求发送，脚本不读取也不保存。Python CLI 只把 Cookie 发给 <code>api.bilibili.com</code>。</p>
+              <p>备份文件、任务状态、失败清单里不会写入 Cookie 或 CSRF。控制台状态保存在当前站点的 localStorage；Python 数据保存在本地 <code>--state-dir</code>。仓库没有服务器、没有统计、没有第三方 CDN。</p>
+            </div>
+          </details>
+          <details class="faq-item">
+            <summary>取关后还能恢复吗？</summary>
+            <div class="faq-body">
+              <p>取关不可撤销，也没有“一键恢复关注”功能——那会带来另一类误操作风险。工具会在开始前自动下载 JSON 备份，里面包含每个 UP 的 <strong>UID、昵称、关注时间</strong>等，方便你之后手动重新关注。</p>
+              <p>如果只是误点了开始，立即点“暂停”或关闭面板即可；当前正在处理的那个请求可能会完成，其余会保留。</p>
+            </div>
+          </details>
+          <details class="faq-item">
+            <summary>支持哪些浏览器？脚本安全吗？</summary>
+            <div class="faq-body">
+              <p>控制台脚本面向 Chrome / Edge（以及其他 Chromium 浏览器）的 DevTools，需要先登录 B 站。源码是单文件、可读、无压缩混淆，仓库同时提供可审计的 <code>bili-unfollow.js</code> 与压缩版。书签脚本受站点策略影响，属于实验性入口；若无法执行，请使用控制台方式。</p>
+              <p>工具不绕过验证码、风控或权限，不访问其他账号，不发送任何数据到非 B 站域名。请只在自己的账号、自己有权操作的设备上使用。</p>
+            </div>
+          </details>
+          <details class="faq-item">
+            <summary>如果一直提示登录失效、CSRF 失败，或风控一直不恢复？</summary>
+            <div class="faq-body">
+              <p>重新登录 B 站并刷新页面，再重新粘贴控制台脚本；Python CLI 需要重新从浏览器复制完整 Cookie。若持续触发风控，请停止操作，隔几小时或次日再试；不要通过缩短间隔、多开标签页或并发来规避。频繁失败也可能是接口或页面改版，欢迎到 GitHub 反馈。</p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" style="padding-top: 20px;">
+      <div class="container">
+        <div class="cta-wrap">
+          <div>
+            <h2>准备好了？<br />先备份，再取关。</h2>
+            <p>建议先用关注不多的小号或先只读预览一次，确认界面、备份和名单都符合预期。遇到风控就停下，进度不会丢。</p>
+          </div>
+          <div class="cta-actions">
+            <button class="btn btn-primary" type="button" data-copy="console">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/></svg>
+              <span data-copy-label>复制控制台脚本</span>
+            </button>
+            <a class="btn btn-secondary" href="https://github.com/yy406907941-bot/bili-unfollow" target="_blank" rel="noopener noreferrer">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .7a11.3 11.3 0 0 0-3.6 22c.6.1.8-.2.8-.5v-2c-3.1.7-3.8-1.3-3.8-1.3-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.5-.3-5.1-1.3-5.1-5.6 0-1.2.4-2.2 1.2-3-.1-.3-.5-1.5.1-3 0 0 1-.3 3.2 1.1a11 11 0 0 1 5.8 0c2.2-1.4 3.2-1.1 3.2-1.1.6 1.5.2 2.7.1 3 .7.8 1.2 1.8 1.2 3 0 4.3-2.6 5.3-5.1 5.6.4.4.8 1.1.8 2.1v3.2c0 .3.2.6.8.5A11.3 11.3 0 0 0 12 .7z"/></svg>
+              在 GitHub 查看源码
+            </a>
+            <span class="cta-note">MIT License · 非 B 站官方工具</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <div class="footer-brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6.5 7l.8 11.2A1.8 1.8 0 0 0 9.1 20h5.8a1.8 1.8 0 0 0 1.8-1.8L17.5 7"/><path d="M10 11v5M14 11v5"/></svg>
+          </span>
+          bili-unfollow
+        </div>
+        <div style="margin-top: 8px;">非哔哩哔哩官方项目，与 B 站无关联。使用即表示你了解取关不可撤销，并自行承担账号与平台规则风险。</div>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/yy406907941-bot/bili-unfollow" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/yy406907941-bot/bili-unfollow/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">隐私说明</a>
+        <a href="https://github.com/yy406907941-bot/bili-unfollow/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
+        <a href="https://github.com/pskdje/bilibili-API-collect/blob/271b123a083698bf576101c21f534b3418768a43/docs/user/relation.md" target="_blank" rel="noopener noreferrer">接口文档参考</a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+      const toastEl = document.getElementById('toast');
+      let toastTimer = null;
+      let scriptText = null;
+      let scriptPromise = null;
+
+      function showToast(message, duration) {
+        if (!toastEl) return;
+        toastEl.textContent = message;
+        toastEl.classList.add('show');
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(function () {
+          toastEl.classList.remove('show');
+        }, duration || 2600);
+      }
+
+      async function loadScriptText() {
+        if (scriptText) return scriptText;
+        if (!scriptPromise) {
+          scriptPromise = fetch('bili-unfollow.js', { cache: 'no-store' })
+            .then(function (response) {
+              if (!response.ok) throw new Error('HTTP ' + response.status);
+              return response.text();
+            })
+            .then(function (text) {
+              scriptText = text;
+              const meta = document.getElementById('script-meta');
+              if (meta) {
+                const kb = Math.round(new Blob([text]).size / 1024);
+                meta.textContent = '完整可读源码 · 约 ' + kb + ' KB · 无压缩混淆';
+              }
+              return text;
+            });
+        }
+        return scriptPromise;
+      }
+
+      async function copyText(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+          try {
+            await navigator.clipboard.writeText(text);
+            return true;
+          } catch (err) {
+            /* 继续尝试旧方式 */
+          }
+        }
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+        document.body.appendChild(area);
+        area.select();
+        let ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } catch (err) {
+          ok = false;
+        }
+        area.remove();
+        return ok;
+      }
+
+      document.addEventListener('click', async function (event) {
+        const copyButton = event.target.closest('[data-copy="console"]');
+        if (copyButton) {
+          event.preventDefault();
+          const labelEl = copyButton.querySelector('[data-copy-label]') || document.getElementById('copy-console-label');
+          const original = labelEl ? labelEl.textContent : '';
+          try {
+            if (labelEl) labelEl.textContent = '正在准备脚本…';
+            const text = await loadScriptText();
+            const ok = await copyText(text);
+            if (!ok) throw new Error('copy failed');
+            if (labelEl) labelEl.textContent = '已复制 ✓ 去 B 站 Console 粘贴';
+            showToast('已复制完整控制台脚本（' + Math.round(new Blob([text]).size / 1024) + ' KB）。打开 B 站页面，F12 → Console 粘贴并回车。');
+            window.setTimeout(function () {
+              if (labelEl) labelEl.textContent = original || '复制控制台脚本';
+            }, 3600);
+          } catch (err) {
+            if (labelEl) labelEl.textContent = original || '复制控制台脚本';
+            showToast('复制失败，请打开 bili-unfollow.js 手动复制，或检查浏览器剪贴板权限。', 3600);
+          }
+          return;
+        }
+
+        const codeButton = event.target.closest('[data-copy-code]');
+        if (codeButton) {
+          event.preventDefault();
+          const pre = codeButton.closest('.code-block');
+          const code = pre ? pre.querySelector('code') : null;
+          if (!code) return;
+          const ok = await copyText(code.innerText);
+          showToast(ok ? '已复制 Python 命令。' : '复制失败，请手动选择复制。');
+          return;
+        }
+
+        const bookmarkletLink = event.target.closest('#bookmarklet-link');
+        if (bookmarkletLink) {
+          const host = location.hostname;
+          const onBilibili = host === 'bilibili.com' || host.endsWith('.bilibili.com');
+          if (!onBilibili) {
+            event.preventDefault();
+            showToast('请把按钮拖到书签栏，然后打开 B 站页面点击该书签；不要在本页直接点击。', 3600);
+          }
+        }
+      });
+
+      // 预加载脚本大小，并让书签链接可拖拽。
+      loadScriptText().catch(function () {
+        const meta = document.getElementById('script-meta');
+        if (meta) meta.textContent = '完整可读源码 · 约 79 KB';
+      });
+
+      fetch('bookmarklet.txt', { cache: 'no-store' })
+        .then(function (response) {
+          if (!response.ok) throw new Error('HTTP ' + response.status);
+          return response.text();
+        })
+        .then(function (text) {
+          const bookmarklet = text.trim();
+          const link = document.getElementById('bookmarklet-link');
+          if (link && bookmarklet.indexOf('javascript:') === 0) {
+            link.setAttribute('href', bookmarklet);
+            link.removeAttribute('download');
+            link.setAttribute('title', '拖到书签栏，在 B 站页面点击运行');
+          }
+        })
+        .catch(function () {
+          const row = document.getElementById('bookmarklet-row');
+          if (row) row.style.display = 'none';
+        });
+    })();
+  </script>
+</body>
+</html>
