@@ -303,5 +303,19 @@
   </main>
 
   <div class="footnote">本页面仅用于本地 E2E 测试与界面截图；bili-unfollow 通过模拟接口运行，不会访问真实 B 站账号。</div>
+
+  <script>
+    // 模拟 B 站等 SPA 在主文档上全局拦截 <a> 点击的行为：
+    // 如果下载直接在主页面的 <a> 上触发，blob: 地址会被误当成站内路由导航。
+    // 工具应改为在隐藏的同源 iframe 内触发下载，绕过主文档的点击拦截。
+    document.addEventListener('click', function (event) {
+      const anchor = event.target && event.target.closest ? event.target.closest('a') : null;
+      if (anchor) {
+        event.preventDefault();
+        window.location.href =
+          'https://space.bilibili.com' + String(anchor.href).replace('blob:', '');
+      }
+    }, true);
+  </script>
 </body>
 </html>

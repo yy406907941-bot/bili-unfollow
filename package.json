@@ -1,6 +1,6 @@
 {
   "name": "bili-unfollow",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "哔哩哔哩关注列表清理工具：浏览器控制台脚本 + Python CLI，带备份、二次确认、限速、风控硬停与断点续跑。",
   "main": "bili-unfollow.js",
   "type": "commonjs",

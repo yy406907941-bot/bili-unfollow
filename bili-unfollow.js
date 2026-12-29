@@ -1,5 +1,5 @@
 /*!
- * bili-unfollow v1.0.0
+ * bili-unfollow v1.0.1
  * 哔哩哔哩关注列表清理工具 · 浏览器控制台脚本
  *
  * 用法：登录 bilibili.com 后，打开开发者工具 Console，粘贴本文件全部内容并回车。
@@ -37,7 +37,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const VERSION = '1.0.0';
+  const VERSION = '1.0.1';
   const TOOL_NAME = 'bili-unfollow';
   const STATE_PREFIX = 'bili-unfollow:v1:state:';
 
@@ -1312,21 +1312,42 @@
   function triggerDownload(filename, text, mime) {
     const blob = new Blob([text], { type: mime || 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.rel = 'noopener';
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(function () {
+    // 不直接在主页面里点击 <a>：B 站等 SPA 会在 document/window 上全局拦截链接点击，
+    // 把 blob: 下载地址误当成站内路由导航（实测会跳到 space.bilibili.comhttps://...）。
+    // 在隐藏的同源 about:blank iframe 内触发下载，事件不会冒泡到主页面，下载仍使用主页面 origin。
+    const frame = document.createElement('iframe');
+    frame.setAttribute('aria-hidden', 'true');
+    frame.tabIndex = -1;
+    frame.style.cssText =
+      'position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;border:0;opacity:0;pointer-events:none;';
+    let cleanupTimer = null;
+    function cleanup() {
       try {
-        a.remove();
+        if (cleanupTimer) clearTimeout(cleanupTimer);
+        frame.remove();
         URL.revokeObjectURL(url);
       } catch (err) {
         /* ignore */
       }
-    }, 5000);
+    }
+    try {
+      document.documentElement.appendChild(frame);
+      const doc = frame.contentDocument;
+      if (!doc) throw new Error('无法创建下载 iframe');
+      const a = doc.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.rel = 'noopener';
+      a.style.display = 'none';
+      (doc.body || doc.documentElement).appendChild(a);
+      a.click();
+      cleanupTimer = setTimeout(cleanup, 5000);
+      return true;
+    } catch (err) {
+      cleanup();
+      console.error('[BiliUnfollow] 触发下载失败：', err);
+      return false;
+    }
   }
 
   /* ------------------------------------------------------------------ *
@@ -2216,12 +2237,16 @@
         engine.note('当前没有可导出的数据。', 'warn');
         return false;
       }
-      triggerDownload(
+      const ok = triggerDownload(
         file.filename,
         file.text,
         kind === 'json' ? 'application/json;charset=utf-8' : 'text/csv;charset=utf-8'
       );
       const labels = { json: 'JSON 备份', csv: 'CSV 表格', failed: '失败清单' };
+      if (!ok) {
+        engine.note('下载触发失败：' + labels[kind] + '。请检查浏览器权限后重试。', 'error');
+        return false;
+      }
       engine.note('已触发下载：' + labels[kind] + '（' + file.filename + '）', 'info');
       return true;
     }
@@ -2247,7 +2272,15 @@
           engine.note('未能生成备份，已取消启动。', 'error');
           return;
         }
-        triggerDownload(backup.filename, backup.text, 'application/json;charset=utf-8');
+        const ok = triggerDownload(
+          backup.filename,
+          backup.text,
+          'application/json;charset=utf-8'
+        );
+        if (!ok) {
+          engine.note('自动备份下载失败，已取消启动；请先手动导出 JSON 备份后再试。', 'error');
+          return;
+        }
         engine.note('开始前已自动触发备份下载：' + backup.filename, 'info');
         engine.startRun();
         return;
@@ -2287,7 +2320,7 @@
         ui.confirm = null;
         render();
         const s = engine.getSnapshot();
-        if (s.hasBackup) download('json');
+        if (s.hasBackup && !download('json')) return;
         engine.discardSaved();
         return;
       }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-bili-unfollow v1.0.0 — 哔哩哔哩关注列表清理工具（Python CLI）
+bili-unfollow v1.0.1 — 哔哩哔哩关注列表清理工具（Python CLI）
 
 单文件、仅使用 Python 标准库。默认只读预览；加 --yes 才会真正取关。
 会先保存备份与任务状态，再逐个调用官方接口 act=2（取关）。
@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 from urllib import error, parse, request
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 API_BASE = "https://api.bilibili.com"
 BROWSER_UA = (

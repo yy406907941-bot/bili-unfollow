@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/yy406907941-bot/bili-unfollow/actions/workflows/ci.yml/badge.svg)](https://github.com/yy406907941-bot/bili-unfollow/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-fb7299.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.0-00aeec.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.0.1-00aeec.svg)](CHANGELOG.md)
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-3776ab.svg)](bili_unfollow.py)
 [![Zero dependencies](https://img.shields.io/badge/Python-zero%20dependencies-0e9b73.svg)](bili_unfollow.py)
 
@@ -34,7 +34,7 @@
 
 - **控制台脚本（零安装）**：在已登录的 B 站页面按 `F12`，把单文件源码粘贴进 Console 即用；右下角出现可视化面板。
 - **Python CLI（零第三方依赖）**：一行命令，默认只读预览；`--yes` 才真正取关；适合终端用户与自动化。
-- **先备份再动手**：完整读取关注列表并校验 `total`；读取不完整直接中止；备份包含 UID、昵称、关注时间、分组等。
+- **先备份再动手**：完整读取关注列表并校验 `total`；读取不完整直接中止；备份包含 UID、昵称、关注时间、分组等。导出与自动备份在隐藏的同源 iframe 内触发下载，规避 B 站 SPA 对 `<a>` 点击的全局拦截（v1.0.1 修复）。
 - **二次确认**：显示账号、总数、不可撤销提示、当前节奏与风控策略；取消不会发出任何写请求。
 - **限速与批次休息**：默认每 3–3.8 秒处理 1 个，每 50 个额外休息 45 秒；列表分页间隔 0.45 秒。
 - **风控硬停**：`-352 / -412 / -509 / -799`、HTTP 403/412/429 等立即停止；当前用户保留在待处理队列，不丢、不重复。
@@ -77,7 +77,7 @@
 [`bookmarklet.txt`](bookmarklet.txt) 是压缩后整体 URL 编码的 `javascript:` 书签。发布页提供“拖我到书签栏”的入口。在 B 站页面点击该书签即可运行。
 
 - 优点：不用打开 DevTools，接近真正的一键。
-- 限制：部分站点的安全策略可能拦截 `javascript:` URL；若点击无反应，请改用控制台方式。书签脚本约 83 KB，属于实验性入口。
+- 限制：部分站点的安全策略可能拦截 `javascript:` URL；若点击无反应，请改用控制台方式。书签脚本约 84 KB，属于实验性入口。
 
 ---
 
@@ -367,7 +367,7 @@ bili-unfollow/
 粘贴后，`window.BiliUnfollow` 可用于高级调试：
 
 ```js
-BiliUnfollow.version;            // "1.0.0"
+BiliUnfollow.version;            // "1.0.1"
 BiliUnfollow.mount();           // 打开面板（通常自动执行）
 const engine = window.__BILI_UNFOLLOW_INSTANCE__.engine; // 当前面板引擎
 engine.getSnapshot();           // 状态、统计、日志
